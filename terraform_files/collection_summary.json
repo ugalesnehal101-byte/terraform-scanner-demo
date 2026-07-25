@@ -1,0 +1,8 @@
+{
+  "aws_s3_bucket": 80,
+  "aws_iam_policy": 80,
+  "aws_security_group": 80,
+  "aws_lambda_function": 80,
+  "aws_db_instance": 80,
+  "aws_instance": 80
+}

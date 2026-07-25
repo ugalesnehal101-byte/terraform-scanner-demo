@@ -1,0 +1,70 @@
+name: Terraform Misconfiguration Scan
+
+# Runs whenever a pull request adds or changes .tf files.
+on:
+  pull_request:
+    paths:
+      - '**/*.tf'
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # needed to post the scan result as a PR comment
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # needed so we can diff against the base branch
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install scanner dependencies
+        run: pip install scikit-learn joblib xgboost scipy
+
+      - name: Find changed Terraform files
+        id: changed_files
+        run: |
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+          CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- '*.tf' | tr '\n' ' ')
+          echo "files=$CHANGED" >> "$GITHUB_OUTPUT"
+          echo "Changed .tf files: $CHANGED"
+
+      - name: Run the ML misconfiguration scanner
+        if: steps.changed_files.outputs.files != ''
+        run: |
+          python scan_pr.py ${{ steps.changed_files.outputs.files }}
+        # scan_pr.py exits with code 1 if any HIGH-severity file is found,
+        # which will make this step (and the job) fail -- this is what
+        # blocks a risky PR from being merged.
+
+      - name: Post scan results as a PR comment
+        if: always() && steps.changed_files.outputs.files != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            if (fs.existsSync('scan_report.md')) {
+              const report = fs.readFileSync('scan_report.md', 'utf8');
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: report,
+              });
+            }
+
+      - name: Upload scan report as a build artifact
+        if: always() && steps.changed_files.outputs.files != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-scan-report
+          path: |
+            scan_report.md
+            scan_report.json
