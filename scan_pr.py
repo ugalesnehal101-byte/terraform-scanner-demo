@@ -35,6 +35,9 @@ import re
 import json
 import glob
 import argparse
+import warnings
+
+warnings.filterwarnings("ignore")
 
 import joblib
 from scipy.sparse import hstack, csr_matrix

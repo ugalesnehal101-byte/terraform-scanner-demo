@@ -25,7 +25,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install scanner dependencies
-        run: pip install scikit-learn joblib xgboost scipy
+        run: pip install scikit-learn==1.6.1 joblib xgboost scipy
 
       - name: Find changed Terraform files
         id: changed_files
